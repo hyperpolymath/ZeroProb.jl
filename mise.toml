@@ -5,7 +5,12 @@ bun = "1.4"
 julia = "latest"
 
 # Package managers
-go-task = "latest"
+npm = "latest"
+yarn = "latest"
+pnpm = "latest"
+pip = "latest"
+cargo = "latest"
+just = "latest"
 
 # Formatting & Linting
 shfmt = "latest"
