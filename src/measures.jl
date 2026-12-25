@@ -203,113 +203,100 @@ end
 
 """
     hausdorff_dimension(set_indicator::Function, dim::Int;
-                        n_boxes::Int=1000, scales::Vector{Float64}=Float64[]) -> Float64
+                        n_boxes::Int=4096, scales::Vector{Float64}=Float64[]) -> Float64
 
-Estimate the Hausdorff (box-counting) dimension of a set via the box-counting method.
+Estimate the box-counting (Minkowski) dimension of a subset of the unit cube `[0, 1)^dim`.
 
-The box-counting dimension (also called Minkowski-Sausage dimension) is defined as:
+The box-counting dimension is
   d_box = lim_{epsilon -> 0} log(N(epsilon)) / log(1/epsilon)
-where N(epsilon) is the number of boxes of side length epsilon needed to cover the set.
+where N(epsilon) is the number of boxes of side epsilon that meet the set. It is never
+smaller than the Hausdorff dimension, and equals it for self-similar sets such as the
+Cantor set and the Sierpinski triangle.
 
-This function estimates d_box by performing a linear regression of log(N(epsilon))
-against log(1/epsilon) over a range of scales.
+The indicator is evaluated once on a regular grid of points `i/m`. The occupied boxes are
+then counted at each scale from those same points, and the result is the least-squares
+slope of log(N(epsilon)) against log(1/epsilon). The result is deterministic.
 
 # Arguments
-- `set_indicator::Function`: A function `f(x::Vector{Float64}) -> Bool` that returns
-  `true` if the point x is in the set and `false` otherwise.
-- `dim::Int`: The ambient dimension of the space (e.g., 2 for a subset of R^2).
-- `n_boxes::Int=1000`: Number of random sample points per scale for estimating box counts.
-  Higher values give more accurate estimates but take longer.
-- `scales::Vector{Float64}`: Box side lengths to use. If empty, defaults to a
-  logarithmically-spaced range from 0.01 to 1.0 with 20 points.
+- `set_indicator::Function`: `f(x::Vector{Float64}) -> Bool`, `true` if `x` is in the set.
+- `dim::Int`: The ambient dimension (e.g., 2 for a subset of R^2).
+- `n_boxes::Int=4096`: Upper limit on the number of grid points. The grid has
+  `m = 2^L` points per axis, the largest power of two with `m^dim <= n_boxes`.
+- `scales::Vector{Float64}`: Box side lengths. Defaults to `1/2, 1/4, ..., 1/m`. A scale
+  finer than the grid spacing `1/m` cannot be resolved and throws an `ArgumentError`.
 
 # Returns
-A `Float64` representing the estimated box-counting dimension.
+The estimated dimension, or 0.0 if no grid point is in the set.
 
-# Mathematical Background
-
-For a fractal set like the Cantor set (d ≈ 0.631), the Koch curve (d ≈ 1.262),
-or the Sierpinski triangle (d ≈ 1.585), the box-counting dimension captures
-the scaling relationship between resolution and complexity.
+# Limitations
+Only grid points are seen, so give a thin set a thickness of about one grid spacing. A set
+much thinner than that can be missed entirely. A set thicker than that looks
+higher-dimensional at fine scales and pushes the estimate up: a line drawn 0.04 thick gives
+1.14 at the default settings.
 
 # Examples
 
 ```julia
-# Estimate dimension of a line segment in 2D (should be ≈ 1.0)
+# A filled square has dimension 2
+square_indicator(x) = 0.0 <= x[1] <= 1.0 && 0.0 <= x[2] <= 1.0
+hausdorff_dimension(square_indicator, 2)  # ≈ 2.0
+
+# A line segment has dimension 1
 line_indicator(x) = abs(x[2]) < 0.01 && 0.0 <= x[1] <= 1.0
 hausdorff_dimension(line_indicator, 2)  # ≈ 1.0
 
-# Estimate dimension of a filled square in 2D (should be ≈ 2.0)
-square_indicator(x) = 0.0 <= x[1] <= 1.0 && 0.0 <= x[2] <= 1.0
-hausdorff_dimension(square_indicator, 2)  # ≈ 2.0
+# The Sierpinski triangle has dimension log(3)/log(2) ≈ 1.585
+sierpinski(x) = floor(Int, 1024x[1]) & floor(Int, 1024x[2]) == 0
+hausdorff_dimension(sierpinski, 2)  # ≈ 1.585
 ```
 """
 function hausdorff_dimension(set_indicator::Function, dim::Int;
-                              n_boxes::Int=1000,
+                              n_boxes::Int=4096,
                               scales::Vector{Float64}=Float64[])
     @assert dim >= 1 "Ambient dimension must be at least 1"
 
-    # Try backend-accelerated path for Monte Carlo box-counting sampling.
-    # The backend can parallelise the random point generation and set membership
-    # testing across many scales simultaneously.
+    # Let an accelerator backend take over if one is active.
     backend = current_backend()
     if !(backend isa JuliaBackend)
         result = backend_sampling(backend, set_indicator, dim, n_boxes)
         if result !== nothing
             return result
         end
-        # Backend returned nothing -- fall through to pure-Julia path.
     end
 
-    # Default scales: logarithmically spaced from 0.01 to 1.0
+    # Largest m = 2^levels with m^dim <= n_boxes
+    levels = 0
+    while big(2)^((levels + 1) * dim) <= n_boxes
+        levels += 1
+    end
+    levels >= 2 || throw(ArgumentError(
+        "n_boxes = $n_boxes is too small for dim = $dim; need at least $(big(4)^dim)"))
+    m = 2^levels
+
     if isempty(scales)
-        scales = exp.(range(log(0.01), log(1.0), length=20))
+        scales = [1.0 / 2^k for k in 1:levels]
     end
+    all(>(0), scales) || throw(ArgumentError("scales must be positive"))
+    minimum(scales) >= 1.0 / m || throw(ArgumentError(
+        "smallest scale $(minimum(scales)) is finer than the grid spacing $(1.0 / m); increase n_boxes"))
+    length(unique(scales)) >= 2 || throw(ArgumentError("need at least two different scales"))
 
-    log_inv_scales = Float64[]
-    log_counts = Float64[]
-
-    for eps in scales
-        # Count occupied boxes at this scale
-        # Use random sampling to probe the set within [0,1]^dim
-        occupied = Set{NTuple{length(1:dim), Int}}()
-
-        for _ in 1:n_boxes
-            # Random point in [0, 1]^dim
-            x = rand(dim)
-            if set_indicator(x)
-                # Determine which box this point falls in
-                box_indices = ntuple(i -> floor(Int, x[i] / eps), dim)
-                push!(occupied, box_indices)
-            end
-        end
-
-        count = length(occupied)
-        if count > 0
-            push!(log_inv_scales, log(1.0 / eps))
-            push!(log_counts, log(Float64(count)))
-        end
+    # Evaluate the indicator once per grid point
+    hits = NTuple{dim, Float64}[]
+    for index in CartesianIndices(ntuple(_ -> 0:(m - 1), dim))
+        point = Tuple(index) ./ m
+        set_indicator(collect(point)) && push!(hits, point)
     end
+    isempty(hits) && return 0.0
 
-    if length(log_inv_scales) < 2
-        return 0.0  # Not enough data to estimate dimension
-    end
+    # Count occupied boxes at each scale
+    xs = [log(1.0 / eps) for eps in scales]
+    ys = [log(length(Set(floor.(Int, p ./ eps) for p in hits))) for eps in scales]
 
-    # Linear regression: log(N) = d * log(1/eps) + c
-    # Using least squares: d = (n * sum(xy) - sum(x)*sum(y)) / (n * sum(x^2) - sum(x)^2)
-    n = length(log_inv_scales)
-    sx = sum(log_inv_scales)
-    sy = sum(log_counts)
-    sxy = sum(log_inv_scales .* log_counts)
-    sx2 = sum(log_inv_scales .^ 2)
-
-    denominator = n * sx2 - sx^2
-    if abs(denominator) < 1e-15
-        return 0.0
-    end
-
-    slope = (n * sxy - sx * sy) / denominator
-    return slope
+    # Least-squares slope
+    dx = xs .- sum(xs) / length(xs)
+    dy = ys .- sum(ys) / length(ys)
+    return sum(dx .* dy) / sum(abs2, dx)
 end
 
 # ============================================================================

@@ -99,10 +99,9 @@ length(cantor_set)                     # 1024 intervals
 sum(b - a for (a, b) in cantor_set)    # (2/3)^10 ~ 0.0173, tends to 0
 
 # hausdorff_dimension takes an indicator function and the ambient dimension.
-# It is a random-sampling box-counting estimate, so results vary between runs.
-square(x) = 0.0 <= x[1] <= 1.0 && 0.0 <= x[2] <= 1.0
-# Its default of n_boxes = 1000 samples is far too low (~ 1.5 here, not 2.0).
-dimension = hausdorff_dimension(square, 2; n_boxes=200_000)    # ~ 1.9
+# It counts occupied boxes on a regular grid, so results are repeatable.
+cantor(x) = any(a <= x[1] <= b for (a, b) in construct_cantor_set(7))
+dimension = hausdorff_dimension(cantor, 1)    # ~ 0.627; exact: log(2)/log(3) ~ 0.631
 ----
 
 === Epsilon-Neighborhood Convergence
@@ -220,14 +219,16 @@ Catastrophe event for insurance/reinsurance modelling.
 
 === Visualization
 
+These need Plots.jl: run `using Plots` alongside `using ZeroProb`.
+
 [cols="1,3", options="header"]
 |===
 | Function | Description
-| `plot_zero_probability(dist)` | Visualize the zero-probability paradox
-| `plot_continuum_paradox()` | Visualize the continuum paradox
-| `plot_density_vs_probability(dist)` | Compare density and probability
-| `plot_epsilon_neighborhood(dist, x)` | Visualize shrinking neighborhoods
-| `plot_black_swan_impact(events)` | Visualize black swan impact distribution
+| `plot_zero_probability(event)` | Visualize the zero-probability paradox
+| `plot_continuum_paradox(dist)` | Visualize the continuum paradox
+| `plot_density_vs_probability(event)` | Compare density and probability
+| `plot_epsilon_neighborhood(event)` | Visualize shrinking neighborhoods
+| `plot_black_swan_impact(event)` | Visualize black swan impact distribution
 |===
 
 == Integration with ECHIDNA
@@ -250,7 +251,7 @@ Current Version: **0.1.1**
 * [x] Classical paradoxes (Cantor, Banach-Tarski, Vitali, Bertrand, Buffon)
 * [x] Black swan and extreme event applications
 * [x] Visualization functions
-* [x] Comprehensive test suite (607 tests)
+* [x] Comprehensive test suite (633 tests)
 * [ ] Performance optimization
 * [ ] Integration examples with ECHIDNA
 
