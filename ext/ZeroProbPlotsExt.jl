@@ -160,7 +160,7 @@ function plot_black_swan_impact(event::BlackSwanEvent; samples::Int=10000)
 
     # Plot histogram
     p = histogram(xs_sample, bins=50, alpha=0.6, label="Sampled outcomes",
-                  normalize=:probability, legend=:right)
+                  normalize=:probability, legend=:outerbottom)
     xlabel!("Outcome")
     ylabel!("Probability")
 
