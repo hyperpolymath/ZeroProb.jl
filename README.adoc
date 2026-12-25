@@ -33,17 +33,20 @@ Compare probability densities instead of probabilities:
 
 [source,julia]
 ----
-relevance = density_ratio(f, x, baseline)
+using ZeroProb, Distributions
+
+event = ContinuousZeroProbEvent(Normal(0, 1), 0.0)
+density_ratio(event)    # ~ 0.3989, the PDF at the event's point
 # Higher density -> more "typical" for the distribution
 ----
 
 === 2. Hausdorff Measure
-Use dimensional analysis for sets of measure zero:
+Use dimensional analysis for a single point:
 
 [source,julia]
 ----
-measure = hausdorff_measure(event_set, dimension)
-# Generalizes volume to fractional dimensions
+hausdorff_measure(event, 0)    # 1.0 (counting measure of a point)
+hausdorff_measure(event, 1)    # 0.0 (a point has no length)
 ----
 
 === 3. Epsilon-Neighborhood Probability
@@ -51,8 +54,7 @@ Consider probability mass in small neighborhoods:
 
 [source,julia]
 ----
-prob = epsilon_neighborhood_prob(X, x, eps)
-# P(|X - x| < eps) as eps -> 0
+epsilon_neighborhood_prob(event, 0.1)    # P(|X - x| < 0.1) ~ 0.0797
 ----
 
 == Installation
@@ -80,22 +82,26 @@ dist = Normal(0, 1)
 x1 = 0.0    # At mean
 x2 = 3.0    # 3 standard deviations out
 
-ratio = density_ratio(dist, x1, x2)
-# ratio ~ 228.0 (x1 is 228x more "typical")
+ratio = density_ratio(ContinuousZeroProbEvent(dist, x1)) /
+        density_ratio(ContinuousZeroProbEvent(dist, x2))
+# ratio ~ 90.0 (x1 is 90x more "typical")
 ----
 
-=== Hausdorff Measure for Fractals
+=== Cantor Set and Box-Counting Dimension
 
 [source,julia]
 ----
 using ZeroProb
 
-# Cantor set has Hausdorff dimension log(2)/log(3) ~ 0.631
-cantor_set = construct_cantor_set(iterations=10)
-dimension = hausdorff_dimension(cantor_set)
-measure = hausdorff_measure(cantor_set, dimension)
+# Intervals left after 10 steps of the Cantor construction
+cantor_set = construct_cantor_set(10)
+length(cantor_set)                     # 1024 intervals
+sum(b - a for (a, b) in cantor_set)    # (2/3)^10 ~ 0.0173, tends to 0
 
-# Even though Lebesgue measure is 0, Hausdorff measure is non-zero
+# hausdorff_dimension takes an indicator function and the ambient dimension.
+# It counts occupied boxes on a regular grid, so results are repeatable.
+cantor(x) = any(a <= x[1] <= b for (a, b) in construct_cantor_set(7))
+dimension = hausdorff_dimension(cantor, 1)    # ~ 0.627; exact: log(2)/log(3) ~ 0.631
 ----
 
 === Epsilon-Neighborhood Convergence
@@ -109,10 +115,11 @@ x = 2.0
 
 # Compute probability in shrinking neighborhoods
 eps_values = [0.1, 0.01, 0.001, 0.0001]
-probs = [epsilon_neighborhood_prob(dist, x, e) for e in eps_values]
+event = ContinuousZeroProbEvent(dist, x)
+probs = [epsilon_neighborhood_prob(event, e) for e in eps_values]
 
-# Observe convergence rate
-convergence_rate = estimate_convergence_rate(eps_values, probs)
+# Observe convergence rate (each step shrinks the probability about tenfold)
+convergence_rate = estimate_convergence_rate(probs)    # ~ 0.1
 ----
 
 == API Reference
@@ -152,10 +159,10 @@ Catastrophe event for insurance/reinsurance modelling.
 | Function | Description
 | `probability(event)` | Probability of an event (zero for measure-zero events)
 | `relevance(event)` | Alternative relevance score
-| `density_ratio(dist, x, baseline)` | Ratio of probability densities at two points
-| `hausdorff_measure(set, dim)` | Hausdorff measure of a set at given dimension
-| `epsilon_neighborhood(dist, x, eps)` | Probability mass in epsilon-ball around x
-| `relevance_score(event)` | Composite relevance score
+| `density_ratio(event)` | Probability density at the event's point
+| `hausdorff_measure(event, dim)` | Hausdorff measure of the event's point at an integer dimension
+| `epsilon_neighborhood(event, eps)` | Probability mass in epsilon-ball around the event's point
+| `relevance_score(event, application)` | Application-specific relevance score
 |===
 
 === Extended Measures
@@ -163,17 +170,17 @@ Catastrophe event for insurance/reinsurance modelling.
 [cols="1,3", options="header"]
 |===
 | Function | Description
-| `hausdorff_dimension(set)` | Box-counting dimension estimate
-| `estimate_convergence_rate(eps, probs)` | Rate of P(ball) -> 0 as eps -> 0
-| `epsilon_neighborhood_prob(dist, x, eps)` | P(\|X - x\| < eps) for distribution
-| `conditional_density(dist, x, condition)` | Conditional density given event
+| `hausdorff_dimension(indicator, dim)` | Box-counting dimension estimate
+| `estimate_convergence_rate(sequence)` | Geometric convergence rate of a sequence
+| `epsilon_neighborhood_prob(event, eps)` | P(\|X - x\| < eps) for the event's distribution
+| `conditional_density(event, condition)` | Density at the event's point, reweighted by `condition`
 | `radon_nikodym_derivative(mu, nu, x)` | Radon-Nikodym derivative dmu/dnu at x
 | `total_variation_distance(P, Q)` | Total variation between measures
 | `kl_divergence(P, Q)` | Kullback-Leibler divergence
-| `fisher_information(dist, x)` | Fisher information at a point
-| `entropy_contribution(dist, x)` | Pointwise entropy contribution
-| `almost_surely(event)` | Test if event holds almost surely
-| `measure_zero_test(set)` | Test if a set has Lebesgue measure zero
+| `fisher_information(dist, param)` | Fisher information for a named parameter
+| `entropy_contribution(event)` | Pointwise entropy contribution
+| `almost_surely(predicate, dist)` | Test by sampling if a predicate holds almost surely
+| `measure_zero_test(indicator, dim)` | Test by sampling if a set has Lebesgue measure zero
 |===
 
 === Paradoxes
@@ -181,12 +188,12 @@ Catastrophe event for insurance/reinsurance modelling.
 [cols="1,3", options="header"]
 |===
 | Function | Description
-| `continuum_paradox()` | P(X = x) = 0 yet outcomes exist
+| `continuum_paradox(dist)` | P(X = x) = 0 yet outcomes exist
 | `borel_kolmogorov_paradox()` | Conditioning on measure-zero sets
 | `rational_points_paradox()` | Countable dense set with measure zero
-| `uncountable_union_paradox()` | Uncountable union of measure-zero sets
+| `uncountable_union_paradox(dist)` | Uncountable union of measure-zero sets
 | `almost_sure_vs_sure()` | Distinction between a.s. and sure events
-| `construct_cantor_set(; iterations)` | Build Cantor set to given depth
+| `construct_cantor_set(iterations)` | Build Cantor set to given depth
 | `banach_tarski_paradox()` | Equidecomposition via non-measurable sets
 | `vitali_set_paradox()` | Non-measurable Vitali set construction
 | `gabriels_horn_paradox()` | Infinite surface area, finite volume
@@ -202,24 +209,26 @@ Catastrophe event for insurance/reinsurance modelling.
 | `BlackSwanEvent` | Type for high-impact, low-probability events
 | `MarketCrashEvent` | Type for financial market crash events
 | `BettingEdgeCase` | Type for edge cases in probabilistic betting
-| `impact_severity(event)` | Severity measure for extreme events
+| `impact_severity(event, x)` | Severity measure for extreme events
 | `expected_impact(event)` | Expected impact accounting for severity
 | `expected_value(event)` | Expected value of event outcome
-| `handles_black_swan(system)` | Test if a system handles black swan events
-| `handles_zero_prob_events(system)` | Test if a system handles zero-prob events
-| `handles_zero_prob_event(system)` | Singular alias for above
+| `handles_black_swan(model, event)` | Test if a system handles black swan events
+| `handles_zero_prob_events(model, events)` | Test if a system handles zero-prob events
+| `handles_zero_prob_event(model, event)` | Test if a model handles a single event
 |===
 
 === Visualization
 
+These need Plots.jl: run `using Plots` alongside `using ZeroProb`.
+
 [cols="1,3", options="header"]
 |===
 | Function | Description
-| `plot_zero_probability(dist)` | Visualize the zero-probability paradox
-| `plot_continuum_paradox()` | Visualize the continuum paradox
-| `plot_density_vs_probability(dist)` | Compare density and probability
-| `plot_epsilon_neighborhood(dist, x)` | Visualize shrinking neighborhoods
-| `plot_black_swan_impact(events)` | Visualize black swan impact distribution
+| `plot_zero_probability(event)` | Visualize the zero-probability paradox
+| `plot_continuum_paradox(dist)` | Visualize the continuum paradox
+| `plot_density_vs_probability(event)` | Compare density and probability
+| `plot_epsilon_neighborhood(event)` | Visualize shrinking neighborhoods
+| `plot_black_swan_impact(event)` | Visualize black swan impact distribution
 |===
 
 == Integration with ECHIDNA
@@ -232,7 +241,7 @@ ZeroProb.jl is designed for use with ECHIDNA's probabilistic reasoning:
 
 == Development Status
 
-Current Version: **0.1.0**
+Current Version: **0.2.0**
 
 * [x] Core types and density ratio
 * [x] Hausdorff measure and dimension
@@ -242,7 +251,7 @@ Current Version: **0.1.0**
 * [x] Classical paradoxes (Cantor, Banach-Tarski, Vitali, Bertrand, Buffon)
 * [x] Black swan and extreme event applications
 * [x] Visualization functions
-* [x] Comprehensive test suite (280 tests)
+* [x] Comprehensive test suite (633 tests)
 * [ ] Performance optimization
 * [ ] Integration examples with ECHIDNA
 
@@ -295,7 +304,7 @@ If you use ZeroProb.jl in research, please cite:
   author = {Jewell, Jonathan D.A.},
   title = {ZeroProb.jl: Zero-Probability Event Analysis},
   year = {2026},
-  version = {0.1.0},
+  version = {0.2.0},
   url = {https://github.com/hyperpolymath/ZeroProb.jl}
 }
 ----

@@ -65,6 +65,24 @@ fisher_information, entropy_contribution, almost_surely, and measure_zero_test.
         empty_indicator(x) = false
         dim_empty = hausdorff_dimension(empty_indicator, 2; n_boxes=1000)
         @test dim_empty == 0.0
+
+        # Known answers, at the default settings
+        @test hausdorff_dimension(square_indicator, 2) ≈ 2.0 atol=0.01
+        thin_line(x) = abs(x[2]) < 0.01 && 0.0 <= x[1] <= 1.0  # thinner than a grid cell
+        @test hausdorff_dimension(thin_line, 2) ≈ 1.0 atol=0.01
+        @test hausdorff_dimension(x -> true, 1) ≈ 1.0 atol=0.01
+        @test hausdorff_dimension(x -> true, 3) ≈ 3.0 atol=0.01
+
+        # Fractals: Sierpinski triangle log(3)/log(2), Cantor set log(2)/log(3)
+        sierpinski(x) = floor(Int, 1024x[1]) & floor(Int, 1024x[2]) == 0
+        @test hausdorff_dimension(sierpinski, 2) ≈ log(3) / log(2) atol=0.01
+        cantor_intervals = construct_cantor_set(7)
+        cantor(x) = any(a <= x[1] <= b for (a, b) in cantor_intervals)
+        @test hausdorff_dimension(cantor, 1) ≈ log(2) / log(3) atol=0.05
+
+        # Requests the grid cannot resolve are refused
+        @test_throws ArgumentError hausdorff_dimension(square_indicator, 2; n_boxes=10)
+        @test_throws ArgumentError hausdorff_dimension(square_indicator, 2; scales=[0.5, 0.001])
     end
 
     @testset "epsilon_neighborhood_prob" begin

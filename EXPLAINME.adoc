@@ -172,9 +172,9 @@ For fractal analysis:
   Idris2-ABI / Zig-FFI standard.
 
 | `Project.toml`
-| Package identity (uuid `f9e8c2e0...`), `Distributions`, `StatsBase`,
-  `LinearAlgebra` hard dependencies; `AcceleratorGate`, `CUDA`, `AMDGPU`,
-  `Metal`, `KernelAbstractions` weak dependencies, Julia ≥ 1.9.
+| Package identity (uuid `01a11d29...`), `Distributions`, `StatsBase`,
+  `LinearAlgebra` hard dependencies; `Plots` weak
+  dependency, Julia ≥ 1.9.
 |===
 
 == Questions?
