@@ -10,18 +10,10 @@ LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 StatsBase = "2913bbd2-ae8a-5f71-8c99-4fb6c76f3a91"
 
 [weakdeps]
-# Real packages registered in the Julia General registry:
-AMDGPU = "21141c5a-9bdb-4563-92ae-f87d6854732e"
-CUDA = "052768ef-5323-5732-b1bb-66c8b64840ba"
-KernelAbstractions = "63c18a36-062a-441e-b654-da1e3ab1ce7c"
-Metal = "dde4c033-4e86-420c-a63e-0dd931031962"
 Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
 
 [extensions]
-ZeroProbCUDAExt = ["CUDA", "KernelAbstractions"]
-ZeroProbMetalExt = ["Metal", "KernelAbstractions"]
 ZeroProbPlotsExt = "Plots"
-ZeroProbROCmExt = ["AMDGPU", "KernelAbstractions"]
 # Removed: ZeroProbTPUExt, ZeroProbNPUExt, ZeroProbFPGAExt, ZeroProbVPUExt,
 # ZeroProbQPUExt, ZeroProbDSPExt, ZeroProbPPUExt, ZeroProbMathExt,
 # ZeroProbCryptoExt — all were triggered by AcceleratorGate, an unregistered
@@ -32,14 +24,13 @@ ZeroProbROCmExt = ["AMDGPU", "KernelAbstractions"]
 # simulator adapter for the central operation API; it makes no TPU hardware
 # claim. Other historical files remain unaudited reference stubs. This
 # mirrors the 2026-06-13 fix applied to the sibling .jl packages.
+# ZeroProbCUDAExt, ZeroProbMetalExt and ZeroProbROCmExt are undeclared for the
+# same reason: they import AcceleratorGate, so loading ZeroProb with CUDA
+# printed an extension error.
 
 [compat]
-AMDGPU = "1"
-CUDA = "5"
 Distributions = "0.25"
-KernelAbstractions = "0.9"
 LinearAlgebra = "1"
-Metal = "1"
 Plots = "1.39"
 StatsBase = "0.34"
 julia = "1.9"

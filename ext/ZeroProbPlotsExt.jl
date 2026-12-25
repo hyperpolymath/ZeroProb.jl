@@ -74,7 +74,7 @@ function plot_continuum_paradox(dist::Distribution; num_points::Int=10)
     cdf_vals = cdf.(dist, xs)
 
     p = plot(xs, cdf_vals, label="CDF (total probability)", linewidth=2,
-             legend=:topleft)
+             legend=:bottomright)
     xlabel!("x")
     ylabel!("Cumulative Probability")
 
@@ -160,7 +160,7 @@ function plot_black_swan_impact(event::BlackSwanEvent; samples::Int=10000)
 
     # Plot histogram
     p = histogram(xs_sample, bins=50, alpha=0.6, label="Sampled outcomes",
-                  normalize=:probability)
+                  normalize=:probability, legend=:right)
     xlabel!("Outcome")
     ylabel!("Probability")
 
@@ -173,9 +173,9 @@ function plot_black_swan_impact(event::BlackSwanEvent; samples::Int=10000)
     pct = beyond_threshold / samples * 100
 
     # Annotate
-    annotate!(threshold * 0.9, maximum(ylims()) * 0.9,
-              text("$(beyond_threshold)/$samples = $(round(pct, digits=2))%\nexceed threshold",
-                   :right, 8))
+    annotate!(threshold, maximum(ylims()) * 0.9,
+              text("  $(beyond_threshold)/$samples = $(round(pct, digits=2))%\n  exceed threshold",
+                   :left, 8))
 
     title!("Black Swan Event: $(round(probability(event) * 100, digits=4))% probability")
 
