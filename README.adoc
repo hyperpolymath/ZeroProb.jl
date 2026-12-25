@@ -241,7 +241,7 @@ ZeroProb.jl is designed for use with ECHIDNA's probabilistic reasoning:
 
 == Development Status
 
-Current Version: **0.1.1**
+Current Version: **0.2.0**
 
 * [x] Core types and density ratio
 * [x] Hausdorff measure and dimension
@@ -304,7 +304,7 @@ If you use ZeroProb.jl in research, please cite:
   author = {Jewell, Jonathan D.A.},
   title = {ZeroProb.jl: Zero-Probability Event Analysis},
   year = {2026},
-  version = {0.1.0},
+  version = {0.2.0},
   url = {https://github.com/hyperpolymath/ZeroProb.jl}
 }
 ----

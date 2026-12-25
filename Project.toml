@@ -1,6 +1,6 @@
 name = "ZeroProb"
 uuid = "01a11d29-d894-81ed-be3f-5f3acc80d59a"
-version = "0.1.1"
+version = "0.2.0"
 license = "MPL-2.0"
 authors = ["Jonathan D.A. Jewell <j.d.a.jewell@open.ac.uk>"]
 
